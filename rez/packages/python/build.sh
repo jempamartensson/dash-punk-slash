@@ -2,8 +2,8 @@
 # Build python 3.13.18. Run through rez-build (see tools/vfx-rez-build).
 source "$REZ_BUILD_SOURCE_PATH/../../lib/build-common.sh"
 
-# Arch ships OpenSSL 4, which removed APIs Python 3.13's ssl module still
-# uses (TLSv1_method). Bundle OpenSSL 3.5 LTS inside this package instead.
+# Newer distros ship OpenSSL 4, which removed APIs Python 3.13's ssl module still
+# uses (TLSv1_method). Bundle OpenSSL 3.5 LTS so the package is the same everywhere.
 ssl_src="$(fetch openssl https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz)"
 ssl_prefix="$REZ_BUILD_INSTALL_PATH/openssl"
 [[ "$REZ_BUILD_INSTALL" == 1 ]] || ssl_prefix="$REZ_BUILD_PATH/openssl-prefix"

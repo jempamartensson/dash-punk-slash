@@ -8,11 +8,14 @@
 # this limit instead. 108 on a 128 GB machine leaves ~20 GB for the OS.
 : "${VFX_GPU_MEM_GIB:=108}"
 
-# Login screen: greetd with tuigreet (text login, launches Hyprland).
-: "${VFX_ENABLE_GREETER:=1}"
+# ROCm release from AMD's repository, used on Ubuntu 24.04 only (26.04
+# installs ROCm from the Ubuntu archive).
+: "${VFX_ROCM_VERSION:=7.1.1}"
 
-# Terminal used by keybindings and the launcher.
-: "${VFX_TERMINAL:=foot}"
+# Desktop fonts (GNOME settings). Terminus is a sharp bitmap-style
+# terminal font, close to IRIX's screen fonts.
+: "${VFX_UI_FONT:=Nimbus Sans 10}"
+: "${VFX_MONO_FONT:=Terminus 12}"
 
 # Colour scheme applied on first install: slate, teal, granite or lavender.
 # Re-running the installer keeps whatever you picked later with vfx-theme.

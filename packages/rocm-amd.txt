@@ -1,0 +1,6 @@
+# ROCm from AMD's repository (repo.radeon.com), used on Ubuntu 24.04,
+# whose archive only has ROCm 5.7 (no Strix Halo support).
+rocm-hip-runtime
+rocm-opencl-runtime
+rocminfo
+rocm-smi-lib

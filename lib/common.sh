@@ -1,4 +1,4 @@
-# Shared helpers for vfx-linux modules. Sourced, not executed.
+# Shared helpers for vfx-linux modules (Ubuntu). Sourced, not executed.
 # shellcheck shell=bash
 
 : "${VFX_DRY_RUN:=0}"
@@ -35,30 +35,39 @@ read_pkgs() {
   sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$REPO_DIR/packages/$1.txt"
 }
 
+# Is a .deb package installed?
+pkg_installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q "ok installed"; }
+
 # Install packages from a list file, skipping ones already installed.
 install_pkgs() {
   local list="$1" missing=() p
   while read -r p; do
-    pacman -Qq "$p" &>/dev/null || missing+=("$p")
+    pkg_installed "$p" && continue
+    # Names differ a little between releases; skip what this one lacks.
+    if ! apt-cache show "$p" &>/dev/null; then
+      warn "packages/$list.txt: $p is not available on Ubuntu $(ubuntu_version), skipping"
+      continue
+    fi
+    missing+=("$p")
   done < <(read_pkgs "$list")
   if [[ ${#missing[@]} -eq 0 ]]; then
     info "packages/$list.txt: all installed"
   else
     info "packages/$list.txt: installing ${missing[*]}"
-    run sudo pacman -S --needed --noconfirm "${missing[@]}"
+    run sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
   fi
 }
 
-# Same, through the AUR helper, for packages not in the official repos.
-install_aur() {
-  local list="$1" missing=() p
-  while read -r p; do
-    pacman -Qq "$p" &>/dev/null || missing+=("$p")
-  done < <(read_pkgs "$list")
-  [[ ${#missing[@]} -eq 0 ]] && { info "packages/$list.txt: all installed"; return; }
-  command -v paru >/dev/null || die "paru not found; run the 'base' module first"
-  info "packages/$list.txt (AUR): installing ${missing[*]}"
-  run paru -S --needed --noconfirm "${missing[@]}"
+# Ubuntu release, e.g. 26.04, and codename, e.g. resolute.
+ubuntu_version()  { . /etc/os-release && echo "${VERSION_ID:-}"; }
+ubuntu_codename() { . /etc/os-release && echo "${VERSION_CODENAME:-}"; }
+
+# gsettings set, only when the value differs (keeps re-runs quiet).
+gset() {
+  local schema="$1" key="$2" value="$3" cur
+  cur="$(gsettings get "$schema" "$key" 2>/dev/null)" || { warn "gsettings: no key $schema $key"; return 0; }
+  [[ "$cur" == "$value" ]] && return 0
+  run gsettings set "$schema" "$key" "$value"
 }
 
 # Write CONTENT to a root-owned file only if it differs. Returns 0 if changed.

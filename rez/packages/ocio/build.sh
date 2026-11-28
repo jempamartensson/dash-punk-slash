@@ -3,7 +3,7 @@
 source "$REZ_BUILD_SOURCE_PATH/../../lib/build-common.sh"
 
 # minizip-ng first, as a static lib against plain zlib. Left to itself,
-# OCIO's bundled copy finds Arch's zlib-ng (native zng_* API) for the
+# OCIO's bundled copy finds a system zlib-ng (native zng_* API) for the
 # headers but links -lz, so the OCIO link fails on zng_inflateInit2 etc.
 deps="$REZ_BUILD_PATH/deps"
 mz="$(fetch minizip-ng https://github.com/zlib-ng/minizip-ng/archive/refs/tags/4.0.10.tar.gz)"

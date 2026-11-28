@@ -1,16 +1,9 @@
-# AMD Strix Halo (Radeon 8060S, gfx1151): graphics + compute.
+# AMD Strix Halo (Radeon 8060S, gfx1151): graphics and monitoring.
+# Mesa (RADV, radeonsi) is part of Ubuntu Desktop already.
 linux-firmware
-mesa
 mesa-utils
-vulkan-radeon
+mesa-vulkan-drivers
 vulkan-tools
-# ROCm runtime (HIP + OpenCL). Whether Arch's build includes gfx1151
-# kernels is checked by vfx-gpu-check after install.
-rocm-hip-runtime
-rocm-opencl-runtime
-rocminfo
-rocm-smi-lib
 clinfo
-# Monitoring
-amdgpu_top
 nvtop
+radeontop

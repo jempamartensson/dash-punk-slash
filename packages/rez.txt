@@ -1,47 +1,57 @@
 # Build tools and system libraries for the rez VFX stack (rez/packages).
+# Ubuntu package names.
+build-essential
 cmake
-ninja
+ninja-build
 git
 curl
 pkgconf
+python3
+python3-venv
 # CPython build
-openssl
-libffi
-sqlite
-bzip2
-xz
-zlib
-readline
-gdbm
+libssl-dev
+libffi-dev
+libsqlite3-dev
+libbz2-dev
+liblzma-dev
+zlib1g-dev
+libreadline-dev
+libgdbm-dev
+libgdbm-compat-dev
+libncurses-dev
+uuid-dev
 # Image formats for OpenImageIO
-libjpeg-turbo
-libpng
-libtiff
-libwebp
-giflib
-openjpeg2
-libdeflate
+libjpeg-turbo8-dev
+libpng-dev
+libtiff-dev
+libwebp-dev
+libgif-dev
+libopenjp2-7-dev
+libdeflate-dev
 # OpenVDB
-blosc
+libblosc-dev
 # USD (OpenVDB support needs the Boost headers)
-boost
+libboost-dev
 # OpenColorIO (anything missing is fetched by its build)
-expat
-yaml-cpp
+libexpat1-dev
+libyaml-cpp-dev
 # OpenImageIO header-only deps
-fmt
-robin-map
-# OpenGL / X11 / Wayland for Hydra Storm and the PySide6 (Qt 6.8) wheels
-libglvnd
-libx11
-libxt
-libxrandr
-libxcursor
-libxinerama
-libxi
-libxkbcommon-x11
-xcb-util-cursor
-xcb-util-wm
-xcb-util-image
-xcb-util-keysyms
-xcb-util-renderutil
+libfmt-dev
+robin-map-dev
+# OpenGL / X11 for Hydra Storm and the PySide6 (Qt 6.8) wheels
+libgl-dev
+libegl-dev
+libglu1-mesa-dev
+libx11-dev
+libxt-dev
+libxrandr-dev
+libxcursor-dev
+libxinerama-dev
+libxi-dev
+libxkbcommon-x11-0
+libxcb-cursor0
+libxcb-icccm4
+libxcb-image0
+libxcb-keysyms1
+libxcb-render-util0
+libxcb-xinerama0

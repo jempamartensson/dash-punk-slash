@@ -46,12 +46,16 @@ else
   bad "rocminfo not installed"
 fi
 # Whether the packaged math libraries ship kernels for this chip.
+# AMD's packages use /opt/rocm/lib, Ubuntu's use the multiarch lib dir.
 for lib in rocblas hipblaslt; do
-  d=/opt/rocm/lib/$lib/library
-  if [[ -d "$d" ]]; then
-    if compgen -G "$d/*gfx1151*" >/dev/null; then ok "$lib has gfx1151 kernels"
-    else bad "$lib has no gfx1151 kernels (packaged ROCm build lacks this target)"; fi
-  fi
+  found=0
+  for d in /opt/rocm/lib/$lib/library /usr/lib/x86_64-linux-gnu/$lib/*/library /usr/lib/x86_64-linux-gnu/$lib/library; do
+    [[ -d "$d" ]] || continue
+    found=1
+    if compgen -G "$d/*gfx1151*" >/dev/null; then ok "$lib has gfx1151 kernels ($d)"
+    else bad "$lib has no gfx1151 kernels in $d (packaged ROCm build lacks this target)"; fi
+  done
+  (( found )) || note "$lib not installed"
 done
 
 echo "OpenCL"

@@ -1,0 +1,6 @@
+# ROCm from the Ubuntu archive (26.04+): runtime, tools and the HIP compiler.
+# Whether the math libraries ship gfx1151 kernels is checked by vfx-gpu-check.
+rocminfo
+rocm-smi
+hipcc
+rocm-opencl-icd

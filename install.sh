@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # vfx-linux post-install entry point.
 #
-# Turns a fresh Arch Linux install into the vfx-linux workstation.
+# Turns a fresh Ubuntu Desktop install (26.04 LTS) into the vfx-linux workstation.
 # Safe to re-run: every module checks state before changing anything.
 #
 # Usage:
@@ -44,5 +44,5 @@ for m in "${selected[@]}"; do
 done
 
 section "done"
-info "Reboot to pick up kernel parameters and the new login screen."
+info "Reboot (or at least log out and in) to pick up the GPU memory limit, groups and shell extensions."
 info "After reboot run: vfx-gpu-check"

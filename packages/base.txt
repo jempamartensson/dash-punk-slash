@@ -1,20 +1,21 @@
-# Core CLI tools. One package per line, comments allowed.
-base-devel
+# Core CLI tools (Ubuntu package names). One per line, comments allowed.
+build-essential
 git
 curl
 wget
 rsync
-openssh
+openssh-client
 man-db
 unzip
-p7zip
-python
-python-pip
+p7zip-full
+python3
+python3-pip
+python3-venv
 cmake
-ninja
+ninja-build
 jq
 ripgrep
-fd
+fd-find
 fzf
 tmux
 neovim
