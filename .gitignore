@@ -3,3 +3,4 @@ config.sh
 
 # rez-build scratch dirs
 rez/packages/*/build/
+__pycache__/

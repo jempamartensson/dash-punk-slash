@@ -1,37 +1,18 @@
-# Hyprland desktop, kept minimal and terminal-first.
-hyprland
-xdg-desktop-portal-hyprland
-xdg-desktop-portal-gtk
-hyprpaper
-hyprlock
-hypridle
-hyprpolkitagent
-waybar
-foot
-fuzzel
-mako
-# Qt apps on Wayland; VFX apps with bundled Qt run under XWayland.
-qt5-wayland
-qt6-wayland
-xorg-xwayland
-# Audio
-pipewire
-pipewire-pulse
-wireplumber
-pavucontrol
-# Login: text greeter
-greetd
-greetd-tuigreet
-# Fonts
-terminus-font
-# Nimbus Sans: free Helvetica-metric UI font (URW base35)
-gsfonts
-ttf-dejavu
-noto-fonts
-# Icons + file types
+# GNOME additions on top of Ubuntu Desktop (which already has GNOME Shell,
+# Ubuntu Dock and its terminal: Ptyxis on 26.04, GNOME Terminal on 24.04).
+# User Themes extension (loads the DashPunk shell theme)
+gnome-shell-extensions
+# Window snapping with highlighted drop zones and tiling popups
+gnome-shell-extension-ubuntu-tiling-assistant
+gnome-tweaks
+# gsettings, gresource
+libglib2.0-bin
+# Fonts: Nimbus Sans (free Helvetica-metric UI font), Terminus for terminals
+fonts-urw-base35
+fonts-terminus-otb
+fonts-dejavu
+# Icons and VFX file types
 shared-mime-info
-# Utilities
-grim
-slurp
+# Qt apps on Wayland; VFX apps with bundled Qt use XWayland
+qt6-wayland
 wl-clipboard
-brightnessctl

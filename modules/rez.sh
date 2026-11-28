@@ -17,7 +17,7 @@ else
   sudo rm -rf "$tmp"
 fi
 
-# rez commands on PATH for every shell (foot starts non-login shells).
+# rez commands on PATH for every shell (terminals start non-login shells).
 for tool in /opt/rez/bin/rez/*; do
   [[ -x "$tool" ]] || continue
   dst="/usr/local/bin/$(basename "$tool")"

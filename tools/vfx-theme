@@ -2,12 +2,14 @@
 """vfx-theme: switch the desktop colour scheme.
 
 Schemes live in themes/<name>.toml. Each file in templates/ is rendered with
-the scheme's colours into ~/.config/vfx-theme/, which the desktop config
-files read from. Running apps are told to reload where they support it.
+the scheme's colours into ~/.config/vfx-theme/. On GNOME the scheme is then
+applied: the DashPunk GTK 3 and Shell themes in ~/.local/share/themes, the
+libadwaita overrides in ~/.config/gtk-4.0/gtk.css, the terminal palette, the
+desktop colour and the icon theme.
 
   vfx-theme list              show schemes (* marks the current one)
   vfx-theme set <name>        render and apply a scheme
-  vfx-theme next              apply the next scheme (bound to Super+Shift+T)
+  vfx-theme next              apply the next scheme (Super+Shift+T)
   vfx-theme current           print the current scheme name
   vfx-theme render <name> DIR render into DIR only (no reload), for testing
 """
@@ -53,7 +55,11 @@ def load(name: str) -> dict:
     bad = [k for k, v in colors.items() if not HEX.match(str(v))]
     if bad:
         die(f"{path.name}: not #rrggbb: {', '.join(bad)}")
-    return {"name": data.get("name", name), "dark": bool(data.get("dark", False)),
+    dark = bool(data.get("dark", False))
+    return {"name": data.get("name", name), "dark": dark,
+            # GNOME's accent colour, for the bits our CSS doesn't reach.
+            "gnome_accent": str(data.get("gnome_accent", "slate")),
+            "gtk_base": "gtk-contained-dark.css" if dark else "gtk-contained.css",
             **{k: v.lower() for k, v in colors.items()}}
 
 
@@ -63,10 +69,14 @@ def fmt(scheme: dict, key: str, flt: str | None, where: str) -> str:
     v = scheme[key]
     if isinstance(v, bool):
         return str(int(v)) if flt == "int" else str(v).lower()
+    if not v.startswith("#"):
+        return v                    # plain text token (name, gtk_base, ...)
     if flt is None:
         return v                    # #rrggbb
     if flt == "bare":
-        return v[1:]                # rrggbb  (Hyprland rgb(), foot)
+        return v[1:]                # rrggbb (no leading #)
+    if flt == "rgb":
+        return ", ".join(str(int(v[i:i + 2], 16)) for i in (1, 3, 5))   # for rgba(..., a) in CSS
     if flt == "rgba":
         return v[1:] + "ff"         # rrggbbaa (fuzzel)
     die(f"{where}: unknown filter ':{flt}'")
@@ -94,16 +104,140 @@ def current() -> str | None:
     return f.read_text().strip() if f.is_file() else None
 
 
-def reload_apps() -> None:
-    def quiet(*cmd: str) -> None:
-        if shutil.which(cmd[0]):
-            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+THEME_NAME = "DashPunk"
+DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+SHELL_GRESOURCES = [
+    "/usr/share/gnome-shell/theme/Yaru/gnome-shell-theme.gresource",   # Ubuntu
+    "/usr/share/gnome-shell/gnome-shell-theme.gresource",              # GNOME
+]
 
-    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        quiet("hyprctl", "reload")
-    quiet("pkill", "-SIGUSR2", "-x", "waybar")   # waybar reloads style on SIGUSR2
-    quiet("makoctl", "reload")
-    # foot and fuzzel read their config at start: new windows pick it up.
+
+def quiet(*cmd: str) -> subprocess.CompletedProcess | None:
+    if not shutil.which(cmd[0]):
+        return None
+    return subprocess.run(cmd, capture_output=True, text=True, check=False)
+
+
+def gsettings_has(schema: str, key: str) -> bool:
+    r = quiet("gsettings", "list-keys", schema)
+    return bool(r and r.returncode == 0 and key in r.stdout.split())
+
+
+def gset(schema: str, key: str, value: str) -> None:
+    """gsettings set, skipping keys this GNOME version doesn't have."""
+    base = schema.split(":", 1)[0]
+    if gsettings_has(base, key):
+        quiet("gsettings", "set", schema, key, value)
+
+
+def gvar(s: str) -> str:
+    return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def link(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if dst.is_symlink() and dst.resolve() == src.resolve():
+        return
+    if dst.exists() and not dst.is_symlink():
+        dst.rename(dst.with_name(dst.name + ".vfx-backup"))
+    elif dst.is_symlink():
+        dst.unlink()
+    dst.symlink_to(src)
+
+
+def build_shell_theme(scheme: dict, out: Path, theme_dir: Path) -> bool:
+    """Shell theme = the distribution's stylesheet (and its assets) + ours."""
+    src = next((g for g in SHELL_GRESOURCES if Path(g).is_file()), None)
+    r = quiet("gresource", "list", src) if src else None
+    if not r or r.returncode != 0:
+        print("vfx-theme: no GNOME Shell theme resource found; skipping the shell theme", file=sys.stderr)
+        return False
+    resources = r.stdout.split()
+    # Ubuntu's Yaru keeps its files under .../theme/Yaru/, GNOME's under .../theme/.
+    wanted = (["gnome-shell-dark.css", "gnome-shell.css"] if scheme["dark"]
+              else ["gnome-shell-light.css", "gnome-shell.css"])
+    base_res = next((res for w in wanted for res in resources
+                     if res.endswith("/" + w) and "/theme/" in res), None)
+    if base_res is None:
+        print("vfx-theme: shell stylesheet not found in " + src, file=sys.stderr)
+        return False
+    root = base_res.rsplit("/", 1)[0] + "/"
+    dest = theme_dir / "gnome-shell"
+    shutil.rmtree(dest, ignore_errors=True)
+    dest.mkdir(parents=True)
+    for res in resources:
+        if not res.startswith(root) or res.endswith("/"):
+            continue
+        rel = dest / res[len(root):]
+        rel.parent.mkdir(parents=True, exist_ok=True)
+        rel.write_bytes(subprocess.run(["gresource", "extract", src, res],
+                                       capture_output=True, check=False).stdout)
+    base = dest / base_res[len(root):]
+    css = base.read_text() + "\n\n" + (out / "gnome-shell.css").read_text()
+    (dest / "gnome-shell.css").write_text(css)
+    return True
+
+
+def palette_colors(path: Path) -> dict:
+    colors, section = {}, None
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            section = line.strip("[]")
+        elif "=" in line and section == "Light":
+            k, v = line.split("=", 1)
+            colors[k.strip()] = v.strip()
+    return colors
+
+
+def apply_terminals(out: Path) -> None:
+    pal = out / "terminal.palette"
+    # Ptyxis (Ubuntu 25.10+): a user palette, selected in every profile.
+    link(pal, DATA / "org.gnome.Ptyxis/palettes/dash-punk.palette")
+    r = quiet("gsettings", "get", "org.gnome.Ptyxis", "profile-uuids")
+    if r and r.returncode == 0:
+        for uuid in re.findall(r"[0-9a-f]{32}|[0-9a-f-]{36}", r.stdout):
+            gset(f"org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/{uuid}/",
+                 "palette-id", gvar("dash-punk"))
+    # GNOME Terminal (Ubuntu 24.04): colours set on the default profile.
+    r = quiet("gsettings", "get", "org.gnome.Terminal.ProfilesList", "default")
+    if r and r.returncode == 0 and r.stdout.strip():
+        uuid = r.stdout.strip().strip("'")
+        c = palette_colors(pal)
+        path = f"org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:{uuid}/"
+        if gsettings_has("org.gnome.Terminal.Legacy.Profile", "palette"):
+            quiet("gsettings", "set", path, "use-theme-colors", "false")
+            quiet("gsettings", "set", path, "background-color", gvar(c["Background"]))
+            quiet("gsettings", "set", path, "foreground-color", gvar(c["Foreground"]))
+            quiet("gsettings", "set", path, "palette",
+                  "[" + ", ".join(gvar(c[f"Color{i}"]) for i in range(16)) + "]")
+
+
+def apply_gnome(scheme: dict, out: Path) -> None:
+    if not shutil.which("gsettings") or not gsettings_has("org.gnome.desktop.interface", "gtk-theme"):
+        return
+    theme_dir = DATA / "themes" / THEME_NAME
+    link(out / "gtk3.css", theme_dir / "gtk-3.0" / "gtk.css")
+    link(out / "gtk4.css", XDG_CONFIG / "gtk-4.0" / "gtk.css")
+    iface = "org.gnome.desktop.interface"
+    gset(iface, "gtk-theme", gvar(THEME_NAME))
+    gset(iface, "icon-theme", gvar("dash-punk"))
+    gset(iface, "color-scheme", gvar("prefer-dark" if scheme["dark"] else "default"))
+    gset(iface, "accent-color", gvar(scheme["gnome_accent"]))
+    for schema in ("org.gnome.desktop.background", "org.gnome.desktop.screensaver"):
+        gset(schema, "picture-options", gvar("none"))
+        gset(schema, "color-shading-type", gvar("solid"))
+        gset(schema, "primary-color", gvar(scheme["desk"]))
+        gset(schema, "secondary-color", gvar(scheme["desk"]))
+    apply_terminals(out)
+    if build_shell_theme(scheme, out, theme_dir):
+        ut = "org.gnome.shell.extensions.user-theme"
+        if gsettings_has(ut, "name"):
+            quiet("gsettings", "set", ut, "name", gvar(""))   # force a reload
+            quiet("gsettings", "set", ut, "name", gvar(THEME_NAME))
+        else:
+            print("vfx-theme: the User Themes extension isn't available yet; "
+                  "log out and in, then run vfx-theme again", file=sys.stderr)
 
 
 def main(argv: list[str]) -> None:
@@ -126,7 +260,7 @@ def main(argv: list[str]) -> None:
         scheme = load(args[0])
         files = render(scheme, OUT)
         (OUT / "current").write_text(args[0] + "\n")
-        reload_apps()
+        apply_gnome(scheme, OUT)
         print(f"vfx-theme: {scheme['name']} applied ({len(files)} files in {OUT})")
     elif cmd == "render" and len(args) == 2:
         files = render(load(args[0]), Path(args[1]))

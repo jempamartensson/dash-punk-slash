@@ -1,50 +1,70 @@
 # vfx-linux
 
-A post-install setup that turns a fresh Arch Linux install into a VFX
+A post-install setup that turns a fresh Ubuntu Desktop install into a VFX
 workstation. It's tuned for AMD Strix Halo (Radeon 8060S, gfx1151) with ROCm,
-a terminal-first, IRIX-inspired Hyprland desktop, rez-managed VFX libraries
+a toned-down GNOME desktop in the style of SGI IRIX (square bevelled
+controls, isometric icons, a plain coloured desk), rez-managed VFX libraries
 and a local AI assistant.
+
+GNOME keeps its window snapping: drag a window to an edge or corner and
+Tiling Assistant shows where it will land. (The earlier Arch + Hyprland
+tiling version is kept on the `arch-hyprland` branch.)
 
 ## Status
 
 | Step | What | State |
 |---|---|---|
-| 1 | Base system: AMD GPU + ROCm, unified memory, Hyprland desktop | written, untested on hardware |
-| 1b | Colour schemes (`vfx-theme`), isometric icon theme, VFX file types | written, tested in a sandbox |
-| 2 | rez + VFX Reference Platform libraries + themed usdview | built and tested in the VM |
+| 1 | Base system: AMD GPU + ROCm, unified memory, GNOME desktop | Ubuntu port written, needs a VM test |
+| 1b | Colour schemes (`vfx-theme`) for GTK, GNOME Shell, terminal; icons; VFX file types | tested on Ubuntu 24.04 GNOME settings; needs a look on a real desktop |
+| 2 | rez + VFX Reference Platform libraries + themed usdview | built and tested on Arch; same recipes on Ubuntu |
 | 3 | VFX apps (Houdini, Nuke, Maya, Blender, Katana, Resolve) | planned |
 | 4 | Local LLM assistant (llama.cpp + agent) | planned |
 | 5 | Multi-user, docs, ISO | later |
 
 ## Install
 
-Start from a minimal Arch install with a user that has sudo and working
-network (archinstall, "minimal" profile, is fine). Before you begin, set the
+Start from **Ubuntu Desktop 26.04 LTS** (24.04 also works, see below), with
+your user logged in to the normal GNOME session. Before you begin, set the
 BIOS UMA/VRAM size to its **minimum**, because the driver maps GPU memory
-dynamically (see `VFX_GPU_MEM_GIB`).
+dynamically (see `VFX_GPU_MEM_GIB`). Then, in a terminal on the desktop:
 
 ```sh
-git clone <this repo> ~/vfx-linux
+sudo apt install git
+git clone https://github.com/jempamartensson/dash-punk-slash.git ~/vfx-linux
 cd ~/vfx-linux
 ./install.sh --dry-run   # see what it would do
 ./install.sh             # do it
-sudo reboot
-vfx-gpu-check            # after login
+```
+
+Log out and back in (or reboot), so the shell extensions, groups and GPU
+memory limit take effect, and then:
+
+```sh
+vfx-theme set slate      # applies the shell theme now that User Themes is on
+vfx-gpu-check
+vfx-rez-build            # build the VFX libraries (an hour or two)
 ```
 
 Run a single part with `./install.sh gpu` or `./install.sh desktop theme`. Every
 module can be re-run safely.
 
+**Ubuntu 24.04:** its own ROCm is 5.7, which doesn't know Strix Halo, so the
+gpu module adds AMD's ROCm repository (`VFX_ROCM_VERSION`) instead. Install
+the HWE kernel first (`sudo apt install linux-generic-hwe-24.04`) for a
+recent enough kernel.
+
 ## Modules
 
-- **preflight** checks for Arch, a 6.15+ kernel, the AMD GPU and visible RAM, then updates the system.
-- **base** installs CLI tools, the `paru` AUR helper and the weekly TRIM timer.
-- **gpu** installs Mesa/RADV, ROCm HIP + OpenCL and adds you to the `render`/`video` groups. It raises the GPU's share of system RAM (TTM/GTT limit) to `VFX_GPU_MEM_GIB` and installs `vfx-gpu-check`.
-- **desktop** installs Hyprland, waybar, foot, fuzzel, mako and greetd with a text login. It symlinks `dotfiles/` into `~/.config`, backing up anything already there.
-
+- **preflight** checks for Ubuntu, a 6.15+ kernel, the AMD GPU and visible RAM, then updates the system.
+- **base** installs CLI tools.
+- **gpu** installs Mesa tools and ROCm (from the Ubuntu archive on 26.04), adds you to the `render`/`video` groups, raises the GPU's share of system RAM (TTM/GTT limit) to `VFX_GPU_MEM_GIB` and installs `vfx-gpu-check`.
+- **desktop** calms GNOME down: no animations or hot corner, square window buttons on the right, Nimbus Sans and Terminus fonts, a small auto-hiding dock at the bottom, and the User Themes and Tiling Assistant extensions. It adds Super+Enter for a terminal and Super+Shift+T to cycle colour schemes.
 - **theme** installs `vfx-theme`, applies a colour scheme, links the
   `dash-punk` icon theme into `~/.local/share/icons`, and registers file types
   for `.usd .usda .usdc .usdz .vdb`.
+- **rez** installs rez 3.5 into `/opt/rez`, the system libraries the VFX stack
+  needs, and `vfx-rez-build`. It also creates the shared package repo
+  `/opt/vfx/rez/packages`.
 
 ## Colour schemes
 
@@ -58,11 +78,25 @@ vfx-theme set granite   # apply one
 vfx-theme next          # cycle (Super+Shift+T)
 ```
 
-`vfx-theme` renders every file in `templates/` into `~/.config/vfx-theme/`,
-then reloads Hyprland, waybar and mako. New terminals and launcher windows
-pick up the change. The dotfiles read from that folder. Hyprland, waybar,
-foot, fuzzel, mako, hyprlock and GTK are themed, and `qt.qss` is the Qt
-stylesheet that usdview and other PySide tools will use in step 2.
+`vfx-theme` renders every file in `templates/` into `~/.config/vfx-theme/`
+and applies it to GNOME:
+
+- **GTK 3 apps:** the `DashPunk` theme in `~/.local/share/themes`, which is
+  Adwaita with the scheme's colours and square, bevelled controls on top.
+- **GTK 4 / libadwaita apps:** `~/.config/gtk-4.0/gtk.css`, which recolours
+  them and squares their controls. libadwaita has no real theme support, so
+  this is as far as it goes.
+- **GNOME Shell:** the `DashPunk` shell theme, loaded by the User Themes
+  extension. It's Ubuntu's own shell stylesheet with `gnome-shell.css`
+  appended: the top bar, menus, quick settings, notifications, dock, the
+  overview and the snap preview take the scheme's colours.
+- **Terminal:** a Ptyxis palette on 26.04, or the GNOME Terminal profile colours on 24.04.
+- **Desktop:** the desk colour as a plain background, the `dash-punk` icon
+  theme, and light or dark mode.
+- **Qt:** `qt.qss` and `usdview.qss` for usdview and other PySide tools.
+
+The scheme switches live. Apps that were already open pick up GTK 3 changes
+straight away, while GTK 4 apps and terminals need reopening.
 
 To add a scheme, copy a `.toml`, change the colours and run `vfx-theme set <name>`.
 
@@ -77,10 +111,6 @@ folders. Edit the drawing code and re-run `tools/make-icons.py` to regenerate.
 shows the selected (yellow) and drop-target (blue) states.
 
 The design study behind all this is `design/look-book.html`.
-
-- **rez** installs rez 3.5 into `/opt/rez`, the system libraries the VFX stack
-  needs, and `vfx-rez-build`. It also creates the shared package repo
-  `/opt/vfx/rez/packages`.
 
 ## VFX libraries (rez)
 
@@ -128,38 +158,21 @@ committed to git.
 
 ## Keys
 
+GNOME's own keys all work (Super for the overview, Super+arrows to snap,
+Super+PageUp/PageDown for workspaces). The installer adds:
+
 | Key | Action |
 |---|---|
 | Super+Enter | terminal |
-| Super+D | launcher |
-| Super+Q | close window |
-| Super+F / V | fullscreen / float |
-| Super+arrows | focus (Shift: move) |
-| Super+1..9 | workspace (Shift: send window) |
-| Super+L | lock |
 | Super+Shift+T | next colour scheme |
-| Print | screenshot region to clipboard |
-
-The keyboard layout is set in `dotfiles/hypr/hyprland.lua` (`kb_layout = "us"`).
-
-### Hyprland config is Lua
-
-Hyprland 0.57 and later only read `~/.config/hypr/hyprland.lua`. The old
-`hyprland.conf` format is no longer parsed, and if the Lua file is missing
-Hyprland writes a stock one, which gives you an empty desktop. Our config is
-`dotfiles/hypr/hyprland.lua`, with window rules in `rules.lua` and colours
-loaded from `~/.config/vfx-theme/hyprland.lua`. Check it after editing:
-
-```sh
-Hyprland -c ~/.config/hypr/hyprland.lua --verify-config
-```
 
 In a VM, your host desktop may take the Super key. Click into the VM window
 first, or use the viewer's Send Key menu.
 
 ## Known open questions
 
-- Does Arch's packaged ROCm include gfx1151 kernels? `vfx-gpu-check` reports
-  this. If it doesn't, step 2 will add a ROCm build that does.
-- Hyprland's config API changes between releases. `--verify-config` (above)
-  catches unknown options, rules and dispatchers.
+- Does Ubuntu's ROCm 7.1 include gfx1151 kernels for rocBLAS and hipBLASLt?
+  `vfx-gpu-check` reports this.
+- Ptyxis user palettes: the palette file and the `palette-id` key are
+  written as Ptyxis 47+ documents them, but haven't been checked on a real
+  26.04 desktop yet.
